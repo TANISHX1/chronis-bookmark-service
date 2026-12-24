@@ -16,6 +16,44 @@ Read **[PROBLEM.md](PROBLEM.md)** first for the deep problem analysis, concrete 
 - **End-to-end event trace**: `GET /v1/devices/{device_id}/events/{device_event_id}/trace`.
 - **Privacy-safe synthetic ML generator**: standalone CLI with zero database imports.
 
+## Output
+
+### Demo Screen Recording
+
+<!-- Replace the line below with your uploaded recording link or commit docs/demo.gif -->
+_Add demo screen recording here (e.g. `![Chronis /demo Walkthrough](docs/demo.gif)` or drag-and-drop an `.mp4` directly into GitHub's README editor)._
+
+The interactive console at `http://localhost:8000/demo` demonstrates all 8 steps live against PostgreSQL 16 (Row-Level Security enabled):
+
+1. Provision Alice, Bob, and Alice's Ed25519-signed AI pendant (`201`).
+2. Simulate a 40% mid-stream disconnect (`400 UPLOAD_INCOMPLETE`, `retryable: true`, **0 bookmarks**).
+3. Retry full upload & finalize (`201 Created`, **1 bookmark**).
+4. Simulate a post-commit ghost disconnect retry (`200 OK`, `X-Idempotent-Replay: true`, **still 1 bookmark**).
+5. Attempt to read Alice's bookmark as Bob (`404 Not Found` via owner scoping + RLS).
+6. Toggle `share_with_twin` (`true`/`false`) and verify `/v1/twin/knowledge` updates immediately.
+7. Revoke Alice's pendant and confirm the next upload fails (`403 DEVICE_REVOKED`).
+8. Generate a privacy-safe synthetic ML event (JSONL + pure-tone WAV, zero DB access).
+
+<details>
+<summary>Sample CLI Output (<code>python3 -m app.cli demo-disconnect-upload</code>)</summary>
+
+```text
+[1] Created upload session: fa9c5175-de8d-41ad-987a-32034ba1281b
+[2] Truncated upload status=400 body={'error': {'code': 'UPLOAD_INCOMPLETE', 'message': 'Upload ended before expected byte count was received.', 'request_id': 'a17ead92-0a3c-4917-953f-350b750eaaa4', 'retryable': True, 'details': [{'expected_bytes': 4200, 'received_bytes': 1680}]}}
+[3] Full retry upload status=200 status_field=uploaded
+[4] First finalize  status=201 bookmark_id=768f0438-189d-428b-9c55-0d69d04fe633
+[5] Retry finalize  status=200 replay=True bookmark_id=768f0438-189d-428b-9c55-0d69d04fe633
+[6] Owner bookmark count: 1
+[7] Audit trace:
+    - session_created (http 201, err=None)
+    - blob_truncated (http 400, err=UPLOAD_INCOMPLETE)
+    - blob_received (http 200, err=None)
+    - finalized (http 201, err=None)
+    - idempotent_replay (http 200, err=None)
+```
+
+</details>
+
 ## Quick Start (Docker Compose)
 
 ```bash
