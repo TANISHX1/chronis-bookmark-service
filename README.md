@@ -20,8 +20,9 @@ Read **[PROBLEM.md](PROBLEM.md)** first for the deep problem analysis, concrete 
 
 ### Demo Screen Recording
 
-<!-- Replace the line below with your uploaded recording link or commit docs/demo.gif -->
-_Add demo screen recording here (e.g. `![Chronis /demo Walkthrough](docs/demo.gif)` or drag-and-drop an `.mp4` directly into GitHub's README editor)._
+https://github.com/user-attachments/assets/b071c7cc-8536-488b-bd08-76521497b780
+
+
 
 The interactive console at `http://localhost:8000/demo` demonstrates all 8 steps live against PostgreSQL 16 (Row-Level Security enabled):
 
