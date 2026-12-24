@@ -5,6 +5,7 @@ import json
 from collections.abc import AsyncIterator
 from pathlib import Path
 
+import jwt
 import pytest
 
 from app.core.errors import HashMismatchError, IncompleteUploadError, PayloadTooLargeError
@@ -120,7 +121,7 @@ def test_jwt_roundtrip_and_wrong_secret() -> None:
     assert claims.user_id == uid
     assert claims.jti == jti
 
-    with pytest.raises(Exception):
+    with pytest.raises(jwt.InvalidSignatureError):
         decode_access_token(token, secret="wrong-secret-key-at-least-32-characters-long")
 
 
@@ -131,3 +132,82 @@ def test_exported_json_schema_matches_pydantic_model() -> None:
     generated["$schema"] = "https://json-schema.org/draft/2020-12/schema"
     generated["$id"] = "https://chronis.example/schemas/bookmark_event.v1.json"
     assert exported == generated
+
+
+def test_production_config_rejects_dev_defaults() -> None:
+    from app.core.config import Settings
+
+    with pytest.raises(ValueError, match="JWT_SECRET"):
+        Settings(
+            environment="production",
+            database_url="postgresql+psycopg://app:real-strong-pass@db:5432/chronis",
+        )
+
+    with pytest.raises(ValueError, match="database credentials"):
+        Settings(
+            environment="prod",
+            jwt_secret="super-real-production-jwt-secret-key-at-least-32-chars",
+            database_url="postgresql+psycopg://chronis_app:chronis_app_dev@db:5432/chronis",
+        )
+
+    ok = Settings(
+        environment="production",
+        jwt_secret="super-real-production-jwt-secret-key-at-least-32-chars",
+        database_url="postgresql+psycopg://app:real-strong-pass@db:5432/chronis",
+    )
+    assert ok.environment == "production"
+
+
+def test_s3_exists_distinguishes_missing_from_errors() -> None:
+    from unittest.mock import MagicMock
+
+    from botocore.exceptions import ClientError
+
+    from app.storage.s3 import S3BlobStore
+
+    store = object.__new__(S3BlobStore)
+    store.bucket = "test-bucket"
+    client_mock = MagicMock()
+    store._client = client_mock
+
+    client_mock.head_object.side_effect = ClientError(
+        {"Error": {"Code": "404", "Message": "Not Found"}}, "HeadObject"
+    )
+    assert store.exists("blobs/aa/bb/deadbeef") is False
+
+    client_mock.head_object.side_effect = ClientError(
+        {"Error": {"Code": "403", "Message": "Access Denied"}}, "HeadObject"
+    )
+    with pytest.raises(ClientError):
+        store.exists("blobs/aa/bb/deadbeef")
+
+
+def test_unexpected_exception_handler_logs_and_returns_safe_500(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    import logging
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from app.core.errors import register_exception_handlers
+
+    mini = FastAPI()
+    register_exception_handlers(mini)
+
+    @mini.get("/boom")
+    def boom() -> None:
+        raise RuntimeError("sensitive internal detail")
+
+    with (
+        caplog.at_level(logging.ERROR, logger="chronis.errors"),
+        TestClient(mini, raise_server_exceptions=False) as tc,
+    ):
+        resp = tc.get("/boom")
+
+    assert resp.status_code == 500
+    body = resp.json()
+    assert body["error"]["code"] == "INTERNAL_ERROR"
+    assert body["error"]["retryable"] is True
+    assert "sensitive internal detail" not in resp.text
+    assert any("unhandled exception" in rec.message for rec in caplog.records)

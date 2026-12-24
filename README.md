@@ -19,15 +19,16 @@ Read **[PROBLEM.md](PROBLEM.md)** first for the deep problem analysis, concrete 
 ## Quick Start (Docker Compose)
 
 ```bash
-# Start PostgreSQL 16, run Alembic migrations, and boot the API on :8000
-docker compose up --build -d
+# Start PostgreSQL 16, run Alembic migrations, and wait until the API is healthy on :8000
+docker compose up --build -d --wait
 
 # Check health & readiness
 curl http://localhost:8000/healthz
 curl http://localhost:8000/readyz
 
-# Run the live disconnect-and-retry demo
-python -m app.cli demo-disconnect-upload --base-url http://localhost:8000
+# Run the live disconnect-and-retry demo (from host) or reap expired uploads (in container)
+python3 -m app.cli demo-disconnect-upload --base-url http://localhost:8000
+docker compose exec api python -m app.cli reap-expired
 ```
 
 To enable the optional S3-compatible MinIO container:
@@ -36,7 +37,9 @@ To enable the optional S3-compatible MinIO container:
 docker compose --profile s3 up -d minio
 ```
 
-Interactive OpenAPI documentation is available at `http://localhost:8000/docs`.
+Interactive UI & docs:
+- **Visual Demo Console (dev-only):** `http://localhost:8000/demo` (click **Run Full Story** to watch disconnect recovery, replay, Bob's `404` isolation, twin opt-in, revocation `403`, and synthetic ML output live!)
+- **OpenAPI / Swagger UI:** `http://localhost:8000/docs`
 
 ## Local Development & Testing
 

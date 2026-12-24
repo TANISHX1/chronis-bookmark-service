@@ -9,7 +9,6 @@ import json
 from datetime import UTC, datetime
 from uuid import uuid4
 
-import httpx
 from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat
 
 from app.core.security import build_signed_headers, generate_ed25519_keypair
@@ -24,6 +23,8 @@ def cmd_keygen(_args: argparse.Namespace) -> None:
 
 
 def cmd_demo(args: argparse.Namespace) -> None:
+    import httpx
+
     base = args.base_url.rstrip("/")
     email = f"demo-{uuid4().hex[:8]}@chronis.example"
     password = "DemoPassword123!"
@@ -105,7 +106,10 @@ def cmd_demo(args: argparse.Namespace) -> None:
         # 5. Retry full upload
         good_put = client.put(put_path, headers=put_headers, content=payload)
         good_put.raise_for_status()
-        print(f"[3] Full retry upload status={good_put.status_code} status_field={good_put.json()['status']}")
+        print(
+            f"[3] Full retry upload status={good_put.status_code} "
+            f"status_field={good_put.json()['status']}"
+        )
 
         # 6. Finalize twice (simulating ghost disconnect retry)
         fin_path = f"/v1/uploads/{upload_id}/finalize"
@@ -121,7 +125,10 @@ def cmd_demo(args: argparse.Namespace) -> None:
         fin1.raise_for_status()
         fin2 = client.post(fin_path, headers=fin_headers)
         fin2.raise_for_status()
-        print(f"[4] First finalize  status={fin1.status_code} bookmark_id={fin1.json()['bookmark']['id']}")
+        print(
+            f"[4] First finalize  status={fin1.status_code} "
+            f"bookmark_id={fin1.json()['bookmark']['id']}"
+        )
         print(
             f"[5] Retry finalize  status={fin2.status_code} "
             f"replay={fin2.json()['idempotent_replay']} bookmark_id={fin2.json()['bookmark']['id']}"
@@ -140,18 +147,42 @@ def cmd_demo(args: argparse.Namespace) -> None:
             print(f"    - {ev['event_type']} (http {ev['http_status']}, err={ev['error_code']})")
 
 
+def cmd_reap_expired(args: argparse.Namespace) -> None:
+    from app.api.deps import init_blob_store
+    from app.core.config import get_settings
+    from app.db.session import dispose_engine, init_engine
+    from app.services.reconciler import reap_expired_uploads
+
+    settings = get_settings()
+    init_engine(settings.database_url)
+    store = init_blob_store(settings)
+    try:
+        stats = reap_expired_uploads(
+            blob_store=store, staging_grace_seconds=args.staging_grace_seconds
+        )
+        print(json.dumps(stats, indent=2))
+    finally:
+        dispose_engine()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="chronis-cli")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("keygen", help="Generate a fresh Ed25519 pendant keypair")
     demo = sub.add_parser("demo-disconnect-upload", help="Run live disconnect/retry demo")
     demo.add_argument("--base-url", default="http://127.0.0.1:8000")
+    reap = sub.add_parser(
+        "reap-expired", help="Expire stale upload sessions and delete orphaned staging files"
+    )
+    reap.add_argument("--staging-grace-seconds", type=int, default=300)
     args = parser.parse_args()
 
     if args.command == "keygen":
         cmd_keygen(args)
     elif args.command == "demo-disconnect-upload":
         cmd_demo(args)
+    elif args.command == "reap-expired":
+        cmd_reap_expired(args)
 
 
 if __name__ == "__main__":

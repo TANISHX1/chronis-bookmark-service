@@ -4,6 +4,7 @@ import asyncio
 import json
 from collections.abc import AsyncIterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
@@ -101,10 +102,8 @@ async def test_mid_stream_disconnect_then_retry(
 
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as ac:
-        try:
+        with suppress(ConnectionResetError):
             await ac.put(put_path, headers=put_headers, content=AbortingStream())
-        except ConnectionResetError:
-            pass
 
     assert count_bookmarks_for_event(clean_db, device["device_id"], event["device_event_id"]) == 0
 
@@ -177,10 +176,8 @@ async def test_post_commit_ghost_disconnect_replay(
 
     transport = httpx.ASGITransport(app=faulty_app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as ac:
-        try:
+        with suppress(ConnectionResetError):
             await ac.post(fin_path, headers=fin_headers)
-        except ConnectionResetError:
-            pass
 
     assert faulty_app.dropped_count == 1
     # DB commit DID happen even though client saw a disconnect!

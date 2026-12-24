@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from typing import Any
 from uuid import uuid4
 
@@ -7,6 +8,8 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+
+logger = logging.getLogger("chronis.errors")
 
 
 class AppError(Exception):
@@ -160,7 +163,15 @@ def register_exception_handlers(app: FastAPI) -> None:
         )
 
     @app.exception_handler(Exception)
-    async def handle_unexpected_error(request: Request, _exc: Exception) -> JSONResponse:
+    async def handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
+        rid = _get_request_id(request)
+        logger.exception(
+            "unhandled exception request_id=%s method=%s path=%s",
+            rid,
+            request.method,
+            request.url.path,
+            exc_info=exc,
+        )
         return error_response(
             request=request,
             status_code=500,

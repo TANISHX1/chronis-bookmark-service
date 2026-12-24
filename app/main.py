@@ -1,18 +1,20 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from uuid import UUID, uuid4
 
 from fastapi import FastAPI, Request, Response
 
 from app.api.deps import init_blob_store
-from app.api.routes import auth, bookmarks, devices, health, twin, uploads
+from app.api.routes import auth, bookmarks, demo, devices, health, twin, uploads
 from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers
 from app.db.session import dispose_engine, init_engine
+from app.services.reconciler import reap_expired_uploads
 
 logger = logging.getLogger("chronis.api")
 
@@ -23,10 +25,32 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         init_engine(settings.database_url)
-        init_blob_store(settings)
+        blob_store = init_blob_store(settings)
+        reconciler_task: asyncio.Task[None] | None = None
+
+        async def _reconciler_loop(interval_seconds: int) -> None:
+            while True:
+                await asyncio.sleep(interval_seconds)
+                try:
+                    stats = await asyncio.to_thread(
+                        reap_expired_uploads, blob_store=blob_store
+                    )
+                    if stats["expired_sessions"] or stats["removed_staging_files"]:
+                        logger.info("reconciler completed stats=%s", stats)
+                except Exception:
+                    logger.exception("reconciler iteration failed")
+
+        if settings.reconciler_interval_seconds > 0:
+            reconciler_task = asyncio.create_task(
+                _reconciler_loop(settings.reconciler_interval_seconds)
+            )
         try:
             yield
         finally:
+            if reconciler_task is not None:
+                reconciler_task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await reconciler_task
             dispose_engine()
 
     app = FastAPI(
@@ -75,6 +99,9 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     app.include_router(uploads.router)
     app.include_router(bookmarks.router)
     app.include_router(twin.router)
+
+    if settings.environment.strip().lower() not in {"prod", "production"}:
+        app.include_router(demo.router)
 
     return app
 

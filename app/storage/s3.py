@@ -108,11 +108,16 @@ class S3BlobStore:
         return StoredBlob(storage_key=storage_key, sha256=actual_sha256, byte_length=len(data))
 
     def exists(self, storage_key: str) -> bool:
+        from botocore.exceptions import ClientError
+
         try:
             self._client.head_object(Bucket=self.bucket, Key=storage_key)
             return True
-        except Exception:
-            return False
+        except ClientError as exc:
+            error_code = str(exc.response.get("Error", {}).get("Code", ""))
+            if error_code in {"404", "NoSuchKey", "NotFound"}:
+                return False
+            raise
 
     def open_stream(self, storage_key: str, *, chunk_size: int = 65536) -> Iterator[bytes]:
         obj = self._client.get_object(Bucket=self.bucket, Key=storage_key)

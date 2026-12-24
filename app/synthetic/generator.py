@@ -42,8 +42,14 @@ def _seeded_uuid(rng: random.Random) -> UUID:
     return UUID(int=rng.getrandbits(128), version=4)
 
 
-def synthesize_tone_wav(*, duration_ms: int, freq_hz: float, sample_rate: int = 8000) -> bytes:
-    """Create a pure synthetic sine-wave WAV clip (zero recorded speech)."""
+def synthesize_tone_wav(
+    *, duration_ms: int, freq_hz: float, sample_rate: int = 8000
+) -> tuple[bytes, int]:
+    """Create a pure synthetic sine-wave WAV clip (zero recorded speech).
+
+    Returns ``(wav_bytes, actual_duration_ms)`` so event metadata always matches
+    the real frame count written to disk.
+    """
     capped_ms = min(max(duration_ms, 100), 2000)
     num_samples = int(sample_rate * (capped_ms / 1000.0))
     buf = io.BytesIO()
@@ -57,7 +63,8 @@ def synthesize_tone_wav(*, duration_ms: int, freq_hz: float, sample_rate: int = 
             sample = int(amplitude * math.sin(2.0 * math.pi * freq_hz * (i / sample_rate)))
             frames.extend(struct.pack("<h", sample))
         wf.writeframes(bytes(frames))
-    return buf.getvalue()
+    actual_duration_ms = round((num_samples / sample_rate) * 1000)
+    return buf.getvalue(), actual_duration_ms
 
 
 def generate_synthetic_dataset(
@@ -128,7 +135,10 @@ def generate_synthetic_dataset(
 
         if with_audio:
             freq_hz = rng.choice((261.63, 329.63, 392.00, 440.00, 523.25))
-            raw_bytes = synthesize_tone_wav(duration_ms=duration_ms, freq_hz=freq_hz)
+            raw_bytes, actual_duration_ms = synthesize_tone_wav(
+                duration_ms=duration_ms, freq_hz=freq_hz
+            )
+            duration_ms = actual_duration_ms
             content_type = "audio/wav"
             rel_path = f"audio/{event_id}.wav"
             (output_dir / rel_path).write_bytes(raw_bytes)

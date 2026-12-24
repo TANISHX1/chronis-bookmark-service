@@ -359,6 +359,39 @@ def get_upload_session_for_device(
     )
 
 
+def reopen_expired_upload_session(
+    session: Session,
+    *,
+    upload_id: UUID,
+    device_id: UUID,
+    bookmark_metadata: dict[str, Any],
+    expires_at: datetime,
+) -> RowDict | None:
+    """Safely reopen an expired session when the device retries the same event."""
+    return _one(
+        session,
+        f"""
+        UPDATE upload_sessions
+        SET status = 'pending',
+            received_bytes = 0,
+            storage_key = NULL,
+            bookmark_metadata = CAST(:bookmark_metadata AS jsonb),
+            expires_at = :expires_at,
+            updated_at = now()
+        WHERE id = :upload_id
+          AND device_id = :device_id
+          AND status = 'expired'
+        RETURNING {_SESSION_COLS}
+        """,
+        {
+            "upload_id": upload_id,
+            "device_id": device_id,
+            "bookmark_metadata": json.dumps(bookmark_metadata, sort_keys=True),
+            "expires_at": expires_at,
+        },
+    )
+
+
 def mark_upload_blob_received(
     session: Session,
     *,

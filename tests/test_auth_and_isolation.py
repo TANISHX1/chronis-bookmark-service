@@ -69,6 +69,21 @@ def test_postgres_rls_enforced_directly(client: TestClient, test_settings: Setti
 
     engine = create_engine(test_settings.database_url)
     try:
+        # Guard against misconfiguration: RLS test MUST run as a non-superuser role.
+        with engine.connect() as conn:
+            role_row = conn.execute(
+                text(
+                    "SELECT current_user, rolsuper, rolbypassrls "
+                    "FROM pg_roles WHERE rolname = current_user"
+                )
+            ).mappings().one()
+            assert role_row["rolsuper"] is False, (
+                f"Expected non-superuser role for RLS test, got {role_row['current_user']}"
+            )
+            assert role_row["rolbypassrls"] is False, (
+                f"Expected NOBYPASSRLS role for RLS test, got {role_row['current_user']}"
+            )
+
         with engine.begin() as conn:
             conn.execute(
                 text(

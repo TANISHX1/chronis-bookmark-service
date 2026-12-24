@@ -189,7 +189,31 @@ def create_or_resume_upload_session(
                 )
 
             bookmark_resp: BookmarkResponse | None = None
-            if row["status"] == "completed":
+            if row["status"] == "expired":
+                reopened = repo.reopen_expired_upload_session(
+                    db,
+                    upload_id=row["id"],
+                    device_id=device_id,
+                    bookmark_metadata=metadata,
+                    expires_at=expires_at,
+                )
+                if reopened is not None:
+                    row = reopened
+                repo.record_ingestion_event(
+                    db,
+                    request_id=request_id,
+                    event_type="session_resumed",
+                    http_status=200,
+                    device_id=device_id,
+                    device_event_id=event.device_event_id,
+                    upload_session_id=row["id"],
+                    details={
+                        "reopened_from": "expired",
+                        "status": row["status"],
+                        "attempt_count": row["attempt_count"],
+                    },
+                )
+            elif row["status"] == "completed":
                 existing_bkm = repo.get_bookmark_by_device_event(
                     db, device_id=device_id, device_event_id=event.device_event_id
                 )

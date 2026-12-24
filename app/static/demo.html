@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Chronis · Interactive Pendant Upload Demo</title>
+  <style>
+    :root {
+      --bg: #f6f5f1;
+      --surface: #ffffff;
+      --ink: #171717;
+      --muted: #66635c;
+      --border: #e3dfd7;
+      --accent: #b84a1b;
+      --accent-soft: #fdf1eb;
+      --ok: #146c43;
+      --ok-soft: #e9f6ef;
+      --warn: #9a5800;
+      --warn-soft: #fff5e1;
+      --err: #a41e22;
+      --err-soft: #fcebec;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.45;
+    }
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 20px 48px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .eyebrow {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .sub {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .header-actions a {
+      font-size: 13px;
+      color: var(--muted);
+      text-decoration: none;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--surface);
+    }
+    .header-actions a:hover { color: var(--ink); border-color: #c9c3b8; }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin: 20px 0;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .kpi-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+    .kpi-value {
+      margin-top: 6px;
+      font-size: 26px;
+      font-weight: 700;
+      font-family: var(--mono);
+    }
+    .kpi-note {
+      margin-top: 2px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .controls {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 18px;
+    }
+    .controls-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .controls-head h2 { margin: 0; font-size: 14px; font-weight: 600; }
+    .btn-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+    button {
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #faf9f6;
+      color: var(--ink);
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.12s, background 0.12s;
+    }
+    button:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      text-align: center;
+      padding: 8px 14px;
+    }
+    button.primary:hover:not(:disabled) { background: #9b3d15; border-color: #9b3d15; }
+    button .step-num {
+      display: block;
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--muted);
+      margin-bottom: 2px;
+      text-transform: uppercase;
+    }
+    button.done {
+      border-color: #9ad1b5;
+      background: var(--ok-soft);
+    }
+
+    .panels {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 16px;
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-height: 360px;
+    }
+    .panel-head {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 600;
+      background: #fcfbf9;
+    }
+    .trace-list {
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow-y: auto;
+      max-height: 440px;
+    }
+    .trace-empty {
+      color: var(--muted);
+      font-size: 13px;
+      padding: 16px 0;
+    }
+    .trace-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .trace-name {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .trace-meta {
+      font-size: 11px;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+    .pill {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .pill-ok { background: var(--ok-soft); color: var(--ok); }
+    .pill-warn { background: var(--warn-soft); color: var(--warn); }
+    .pill-err { background: var(--err-soft); color: var(--err); }
+    .pill-neutral { background: #efece6; color: var(--muted); }
+
+    .inspector-bar {
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    pre {
+      margin: 0;
+      padding: 14px 16px;
+      font-family: var(--mono);
+      font-size: 12px;
+      overflow: auto;
+      flex: 1;
+      max-height: 390px;
+      background: #171717;
+      color: #f3f1ed;
+    }
+    .ids {
+      margin-top: 14px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+    @media (max-width: 840px) {
+      .kpis, .btn-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .panels { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <div class="eyebrow">Chronis · Dev-Only Interactive Console</div>
+        <h1>Pendant Disconnect &amp; Isolation Demo</h1>
+        <p class="sub">
+          Runs live against PostgreSQL 16 (Row-Level Security enabled), atomic CAS storage,
+          and Ed25519 device signing.
+        </p>
+      </div>
+      <div class="header-actions">
+        <a href="/docs" target="_blank" rel="noreferrer">OpenAPI /docs</a>
+        <a href="/readyz" target="_blank" rel="noreferrer">/readyz</a>
+        <button class="primary" id="btn-run-all" type="button">Run Full Story</button>
+      </div>
+    </header>
+
+    <section class="kpis">
+      <div class="kpi">
+        <div class="kpi-label">Alice Bookmarks</div>
+        <div class="kpi-value" id="kpi-alice">—</div>
+        <div class="kpi-note">Must stay exactly 1 on retry</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Bob's View (RLS)</div>
+        <div class="kpi-value" id="kpi-bob">—</div>
+        <div class="kpi-note">Isolated other account</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Twin Knowledge</div>
+        <div class="kpi-value" id="kpi-twin">—</div>
+        <div class="kpi-note">Opt-in only (share_with_twin)</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Pendant Status</div>
+        <div class="kpi-value" id="kpi-device">—</div>
+        <div class="kpi-note">Revocation denies instantly</div>
+      </div>
+    </section>
+
+    <section class="controls">
+      <div class="controls-head">
+        <h2>Click through the scenario (Steps 1 → 8)</h2>
+        <span id="status-hint" class="pill pill-neutral">Ready</span>
+      </div>
+      <div class="btn-grid">
+        <button id="btn-1" type="button">
+          <span class="step-num">Step 1</span>
+          Provision Alice, Bob &amp; Pendant
+        </button>
+        <button id="btn-2" type="button" disabled>
+          <span class="step-num">Step 2</span>
+          40% Mid-Stream Disconnect
+        </button>
+        <button id="btn-3" type="button" disabled>
+          <span class="step-num">Step 3</span>
+          Retry Full Upload &amp; Finalize
+        </button>
+        <button id="btn-4" type="button" disabled>
+          <span class="step-num">Step 4</span>
+          Ghost Disconnect Retry (200)
+        </button>
+        <button id="btn-5" type="button" disabled>
+          <span class="step-num">Step 5</span>
+          Read as Bob (404 Isolated)
+        </button>
+        <button id="btn-6" type="button" disabled>
+          <span class="step-num">Step 6</span>
+          Toggle Twin Opt-In
+        </button>
+        <button id="btn-7" type="button" disabled>
+          <span class="step-num">Step 7</span>
+          Revoke Pendant (403)
+        </button>
+        <button id="btn-8" type="button">
+          <span class="step-num">Step 8</span>
+          Generate Synthetic ML Event
+        </button>
+      </div>
+      <div class="ids" id="ids-bar"></div>
+    </section>
+
+    <section class="panels">
+      <div class="panel">
+        <div class="panel-head">
+          <span>Audit Trace Ledger (ingestion_events)</span>
+          <span id="trace-count" class="pill pill-neutral">0 events</span>
+        </div>
+        <div class="trace-list" id="trace-list">
+          <div class="trace-empty">
+            Click <strong>Step 1</strong> or <strong>Run Full Story</strong> to watch real database events appear here.
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <span>Live Response Inspector</span>
+          <span id="resp-pill" class="pill pill-neutral">—</span>
+        </div>
+        <div class="inspector-bar" id="inspector-bar">No request sent yet.</div>
+        <pre id="resp-json">{}</pre>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    let demoState = null;
+
+    const $ = (id) => document.getElementById(id);
+
+    function pillClass(code) {
+      if (code >= 200 && code < 300) return "pill pill-ok";
+      if (code === 400 || code === 422) return "pill pill-warn";
+      if (code >= 400) return "pill pill-err";
+      return "pill pill-neutral";
+    }
+
+    function updateButtons() {
+      const hasState = Boolean(demoState);
+      const hasBookmark = Boolean(demoState && demoState.bookmark_id);
+      const isRevoked = Boolean(demoState && demoState.device_status === "revoked");
+      $("btn-2").disabled = !hasState || isRevoked;
+      $("btn-3").disabled = !hasState || isRevoked;
+      $("btn-4").disabled = !hasBookmark || isRevoked;
+      $("btn-5").disabled = !hasBookmark;
+      $("btn-6").disabled = !hasBookmark;
+      $("btn-7").disabled = !hasState || isRevoked;
+    }
+
+    function renderSnapshot(snap) {
+      if (!snap) return;
+      $("kpi-alice").textContent = snap.alice_bookmark_count;
+      $("kpi-bob").textContent = snap.bob_bookmark_count;
+      $("kpi-twin").textContent = snap.twin_knowledge_count;
+      $("kpi-device").textContent = snap.device_status;
+      if (demoState) demoState.device_status = snap.device_status;
+
+      const list = $("trace-list");
+      const events = snap.trace || [];
+      $("trace-count").textContent = `${events.length} event${events.length === 1 ? "" : "s"}`;
+      if (!events.length) {
+        list.innerHTML = `<div class="trace-empty">Session provisioned. Trigger Step 2 to generate upload trace events.</div>`;
+        return;
+      }
+      list.innerHTML = events.map((ev) => {
+        const cls = ev.error_code
+          ? (ev.http_status >= 403 && ev.http_status !== 422 ? "pill pill-err" : "pill pill-warn")
+          : "pill pill-ok";
+        return `
+          <div class="trace-item">
+            <div>
+              <div class="trace-name">${ev.event_type}</div>
+              <div class="trace-meta">${ev.error_code ? `error=${ev.error_code}` : "ok"}</div>
+            </div>
+            <span class="${cls}">HTTP ${ev.http_status}</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderInspector(data) {
+      const code = data.status_code;
+      const pill = $("resp-pill");
+      pill.textContent = `HTTP ${code}`;
+      pill.className = pillClass(code);
+
+      const badges = [
+        `<span>${data.http}</span>`,
+        `<span class="pill ${data.retryable ? "pill-warn" : "pill-neutral"}">retryable: ${data.retryable}</span>`,
+      ];
+      if (data.replay) {
+        badges.push(`<span class="pill pill-ok">X-Idempotent-Replay: true</span>`);
+      }
+      $("inspector-bar").innerHTML = badges.join(" ");
+      $("resp-json").textContent = JSON.stringify(data.response, null, 2);
+
+      if (demoState) {
+        $("ids-bar").innerHTML =
+          `<span>device_event_id: <strong>${demoState.device_event_id}</strong></span>` +
+          (demoState.upload_id ? `<span>upload_id: <strong>${demoState.upload_id}</strong></span>` : "") +
+          (demoState.bookmark_id ? `<span>bookmark_id: <strong>${demoState.bookmark_id}</strong></span>` : "");
+      }
+    }
+
+    async function callDemo(path, payload) {
+      const res = await fetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: payload ? JSON.stringify(payload) : undefined,
+      });
+      if (!res.ok) throw new Error(`Demo endpoint failed: ${res.status}`);
+      return await res.json();
+    }
+
+    async function runStep(num) {
+      const hint = $("status-hint");
+      hint.textContent = `Running step ${num}…`;
+      hint.className = "pill pill-warn";
+      try {
+        let data;
+        if (num === 1) {
+          data = await callDemo("/v1/demo/provision");
+          demoState = data.state;
+          document.querySelectorAll(".btn-grid button").forEach((b) => b.classList.remove("done"));
+        } else if (num === 2) {
+          data = await callDemo("/v1/demo/disconnect-upload", demoState);
+          if (data.upload_id) demoState.upload_id = data.upload_id;
+        } else if (num === 3 || num === 4) {
+          data = await callDemo("/v1/demo/retry-finalize", demoState);
+          if (data.upload_id) demoState.upload_id = data.upload_id;
+          if (data.bookmark_id) demoState.bookmark_id = data.bookmark_id;
+        } else if (num === 5) {
+          data = await callDemo("/v1/demo/bob-read", demoState);
+        } else if (num === 6) {
+          data = await callDemo("/v1/demo/toggle-twin", demoState);
+          demoState.share_with_twin = data.share_with_twin;
+        } else if (num === 7) {
+          data = await callDemo("/v1/demo/revoke-device", demoState);
+        } else if (num === 8) {
+          data = await callDemo("/v1/demo/synthetic");
+        }
+        renderSnapshot(data.snapshot);
+        renderInspector(data);
+        $(`btn-${num}`).classList.add("done");
+        updateButtons();
+        hint.textContent = `Step ${num} complete`;
+        hint.className = "pill pill-ok";
+      } catch (err) {
+        hint.textContent = `Error: ${err.message}`;
+        hint.className = "pill pill-err";
+      }
+    }
+
+    for (let i = 1; i <= 8; i++) {
+      $(`btn-${i}`).addEventListener("click", () => runStep(i));
+    }
+
+    $("btn-run-all").addEventListener("click", async () => {
+      const btn = $("btn-run-all");
+      btn.disabled = true;
+      for (const step of [1, 2, 3, 4, 5, 6, 7, 8]) {
+        await runStep(step);
+        await new Promise((r) => setTimeout(r, 450));
+      }
+      btn.disabled = false;
+    });
+
+    updateButtons();
+  </script>
+</body>
+</html>

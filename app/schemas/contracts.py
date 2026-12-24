@@ -157,7 +157,9 @@ class BookmarkEventContractV1(BaseModel):
     @classmethod
     def require_tz_aware(cls, v: datetime) -> datetime:
         if v.tzinfo is None or v.utcoffset() is None:
-            raise ValueError("captured_at must include timezone information (e.g. 'Z' or '+00:00').")
+            raise ValueError(
+                "captured_at must include timezone information (e.g. 'Z' or '+00:00')."
+            )
         return v
 
 

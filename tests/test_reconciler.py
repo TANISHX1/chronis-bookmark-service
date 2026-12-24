@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 
 from app.core.config import Settings
+from app.core.security import build_signed_headers
 from app.services.reconciler import reap_expired_uploads
 from app.storage.local import LocalBlobStore
 from tests.conftest import (
@@ -59,3 +60,24 @@ def test_reconciler_expires_stale_sessions_and_preserves_finalized_blobs(
     content = client.get(f"/v1/bookmarks/{bkm['id']}/content", headers=user["headers"])
     assert content.status_code == 200
     assert content.content == b"keep-me-forever"
+
+    # Retrying the expired event with the same fingerprint reopens it and commits 1 bookmark
+    raw_ev = b"never-uploaded"
+    reopened = post_signed_json(client, path="/v1/uploads", device=device, payload=ev)
+    assert reopened.status_code == 200
+    assert reopened.json()["status"] == "pending"
+    assert reopened.json()["upload_id"] == upload_id
+
+    put_path = f"/v1/uploads/{upload_id}/content"
+    put_headers = build_signed_headers(
+        private_key=device["private_key"],
+        device_id=device["device_id"],
+        key_id=device["key_id"],
+        method="PUT",
+        path=put_path,
+        body_bytes=raw_ev,
+    )
+    assert client.put(put_path, headers=put_headers, content=raw_ev).status_code == 200
+    fin = post_signed_json(client, path=f"/v1/uploads/{upload_id}/finalize", device=device)
+    assert fin.status_code == 201
+    assert fin.json()["bookmark"]["device_event_id"] == ev["device_event_id"]

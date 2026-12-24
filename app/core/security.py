@@ -4,15 +4,15 @@ import base64
 import hashlib
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID, uuid4
 
 import jwt
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
-from pwdlib import PasswordHash
 
-_password_hasher = PasswordHash.recommended()
+_password_hasher: Any = None
 
 EMPTY_SHA256 = hashlib.sha256(b"").hexdigest()
 
@@ -21,13 +21,24 @@ EMPTY_SHA256 = hashlib.sha256(b"").hexdigest()
 # Passwords
 # ---------------------------------------------------------------------------
 
+def _get_password_hasher() -> Any:
+    global _password_hasher
+    if _password_hasher is None:
+        # Lazy import so lightweight CLI/client tools can reuse Ed25519 signing
+        # helpers without requiring password-hashing dependencies.
+        from pwdlib import PasswordHash
+
+        _password_hasher = PasswordHash.recommended()
+    return _password_hasher
+
+
 def hash_password(plain: str) -> str:
-    return _password_hasher.hash(plain)
+    return str(_get_password_hasher().hash(plain))
 
 
 def verify_password(plain: str, hashed: str) -> bool:
     try:
-        return _password_hasher.verify(plain, hashed)
+        return bool(_get_password_hasher().verify(plain, hashed))
     except Exception:
         return False
 

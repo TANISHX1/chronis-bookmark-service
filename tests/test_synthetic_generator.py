@@ -43,6 +43,8 @@ def test_synthetic_generator_deterministic_and_schema_valid(tmp_path: Path) -> N
         with wave.open(str(wav_path), "rb") as wf:
             assert wf.getnchannels() == 1
             assert wf.getframerate() == 8000
+            actual_duration_ms = round((wf.getnframes() / wf.getframerate()) * 1000)
+            assert event["duration_ms"] == actual_duration_ms
 
 
 def test_synthetic_generator_has_no_database_or_storage_imports() -> None:

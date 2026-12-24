@@ -34,6 +34,7 @@ services:
       JWT_SECRET: dev-only-change-me-chronis-jwt-secret-key-32bytes-min
       STORAGE_BACKEND: local
       LOCAL_STORAGE_DIR: /app/data/storage
+      RECONCILER_INTERVAL_SECONDS: "300"
     ports:
       - "8000:8000"
     volumes:

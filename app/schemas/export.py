@@ -9,7 +9,8 @@ from app.schemas.contracts import BookmarkEventContractV1
 
 
 def export_bookmark_schema(output_path: Path | None = None) -> Path:
-    target = output_path or (Path(__file__).resolve().parents[2] / "schemas" / "bookmark_event.v1.json")
+    default_target = Path(__file__).resolve().parents[2] / "schemas" / "bookmark_event.v1.json"
+    target = output_path or default_target
     target.parent.mkdir(parents=True, exist_ok=True)
     schema = BookmarkEventContractV1.model_json_schema()
     schema["$schema"] = "https://json-schema.org/draft/2020-12/schema"
