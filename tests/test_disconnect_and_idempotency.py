@@ -243,9 +243,10 @@ def test_concurrent_duplicate_session_and_finalize_storm(
     event, raw, _digest = make_event_payload(payload_bytes=b"concurrent-race-payload" * 16)
 
     def send_create(_: int) -> tuple[int, str]:
-        with TestClient(app) as tc:
-            r = post_signed_json(tc, path="/v1/uploads", device=device, payload=event)
-            return r.status_code, r.json()["upload_id"]
+        # Omit `with`: outer `client` fixture already owns the shared app lifespan/DB pool.
+        tc = TestClient(app)
+        r = post_signed_json(tc, path="/v1/uploads", device=device, payload=event)
+        return r.status_code, r.json()["upload_id"]
 
     with ThreadPoolExecutor(max_workers=10) as pool:
         create_results = list(pool.map(send_create, range(10)))
@@ -269,9 +270,9 @@ def test_concurrent_duplicate_session_and_finalize_storm(
     fin_path = f"/v1/uploads/{upload_id}/finalize"
 
     def send_finalize(_: int) -> tuple[int, str]:
-        with TestClient(app) as tc:
-            r = post_signed_json(tc, path=fin_path, device=device)
-            return r.status_code, r.json()["bookmark"]["id"]
+        tc = TestClient(app)
+        r = post_signed_json(tc, path=fin_path, device=device)
+        return r.status_code, r.json()["bookmark"]["id"]
 
     with ThreadPoolExecutor(max_workers=10) as pool:
         fin_results = list(pool.map(send_finalize, range(10)))

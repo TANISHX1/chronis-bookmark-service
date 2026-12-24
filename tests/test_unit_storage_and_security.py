@@ -135,22 +135,26 @@ def test_exported_json_schema_matches_pydantic_model() -> None:
 
 
 def test_production_config_rejects_dev_defaults() -> None:
-    from app.core.config import Settings
+    from app.core.config import DEV_JWT_SECRET_DEFAULT, Settings
 
     with pytest.raises(ValueError, match="JWT_SECRET"):
         Settings(
+            _env_file=None,
             environment="production",
+            jwt_secret=DEV_JWT_SECRET_DEFAULT,
             database_url="postgresql+psycopg://app:real-strong-pass@db:5432/chronis",
         )
 
     with pytest.raises(ValueError, match="database credentials"):
         Settings(
+            _env_file=None,
             environment="prod",
             jwt_secret="super-real-production-jwt-secret-key-at-least-32-chars",
             database_url="postgresql+psycopg://chronis_app:chronis_app_dev@db:5432/chronis",
         )
 
     ok = Settings(
+        _env_file=None,
         environment="production",
         jwt_secret="super-real-production-jwt-secret-key-at-least-32-chars",
         database_url="postgresql+psycopg://app:real-strong-pass@db:5432/chronis",
@@ -161,7 +165,8 @@ def test_production_config_rejects_dev_defaults() -> None:
 def test_s3_exists_distinguishes_missing_from_errors() -> None:
     from unittest.mock import MagicMock
 
-    from botocore.exceptions import ClientError
+    botocore_exc = pytest.importorskip("botocore.exceptions")
+    client_error = botocore_exc.ClientError
 
     from app.storage.s3 import S3BlobStore
 
@@ -170,15 +175,15 @@ def test_s3_exists_distinguishes_missing_from_errors() -> None:
     client_mock = MagicMock()
     store._client = client_mock
 
-    client_mock.head_object.side_effect = ClientError(
+    client_mock.head_object.side_effect = client_error(
         {"Error": {"Code": "404", "Message": "Not Found"}}, "HeadObject"
     )
     assert store.exists("blobs/aa/bb/deadbeef") is False
 
-    client_mock.head_object.side_effect = ClientError(
+    client_mock.head_object.side_effect = client_error(
         {"Error": {"Code": "403", "Message": "Access Denied"}}, "HeadObject"
     )
-    with pytest.raises(ClientError):
+    with pytest.raises(client_error):
         store.exists("blobs/aa/bb/deadbeef")
 
 
