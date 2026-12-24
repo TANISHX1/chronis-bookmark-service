@@ -296,6 +296,10 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.execute(
         """
+        DROP POLICY IF EXISTS bookmarks_select_policy ON bookmarks;
+        DROP POLICY IF EXISTS bookmarks_insert_policy ON bookmarks;
+        DROP POLICY IF EXISTS bookmarks_update_policy ON bookmarks;
+        DROP POLICY IF EXISTS bookmarks_delete_policy ON bookmarks;
         DROP TABLE IF EXISTS ingestion_events;
         DROP TABLE IF EXISTS bookmark_grants;
         DROP TABLE IF EXISTS bookmarks;
