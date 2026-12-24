@@ -1,0 +1,168 @@
+{
+  "$defs": {
+    "DeviceTelemetry": {
+      "additionalProperties": false,
+      "properties": {
+        "battery_pct": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Battery Pct"
+        },
+        "rssi_dbm": {
+          "anyOf": [
+            {
+              "maximum": 0,
+              "minimum": -120,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rssi Dbm"
+        }
+      },
+      "title": "DeviceTelemetry",
+      "type": "object"
+    }
+  },
+  "$id": "https://chronis.example/schemas/bookmark_event.v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Canonical data contract agreed between hardware, backend, and ML teams.",
+  "properties": {
+    "bookmark_type": {
+      "enum": [
+        "voice_memo",
+        "decision_marker",
+        "highlight",
+        "manual_pin"
+      ],
+      "title": "Bookmark Type",
+      "type": "string"
+    },
+    "captured_at": {
+      "description": "Timezone-aware ISO-8601 capture timestamp from pendant RTC.",
+      "format": "date-time",
+      "title": "Captured At",
+      "type": "string"
+    },
+    "content_type": {
+      "enum": [
+        "audio/opus",
+        "audio/wav",
+        "audio/ogg",
+        "application/json",
+        "application/octet-stream"
+      ],
+      "title": "Content Type",
+      "type": "string"
+    },
+    "device_event_id": {
+      "description": "Pendant-generated UUID anchoring idempotency across retries.",
+      "format": "uuid",
+      "title": "Device Event Id",
+      "type": "string"
+    },
+    "device_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Optional; if supplied, must exactly match the authenticated X-Device-Id.",
+      "title": "Device Id"
+    },
+    "duration_ms": {
+      "maximum": 300000,
+      "minimum": 0,
+      "title": "Duration Ms",
+      "type": "integer"
+    },
+    "expected_bytes": {
+      "maximum": 10485760,
+      "minimum": 0,
+      "title": "Expected Bytes",
+      "type": "integer"
+    },
+    "firmware_version": {
+      "maxLength": 32,
+      "pattern": "^\\d+\\.\\d+\\.\\d+(-[a-zA-Z0-9.-]+)?$",
+      "title": "Firmware Version",
+      "type": "string"
+    },
+    "payload_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Payload Sha256",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "sequence_no": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Sequence No"
+    },
+    "share_with_twin": {
+      "default": false,
+      "description": "Explicit opt-in for including this bookmark in digital twin knowledge.",
+      "title": "Share With Twin",
+      "type": "boolean"
+    },
+    "telemetry": {
+      "$ref": "#/$defs/DeviceTelemetry"
+    },
+    "transcript_hint": {
+      "anyOf": [
+        {
+          "maxLength": 2000,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Transcript Hint"
+    }
+  },
+  "required": [
+    "device_event_id",
+    "firmware_version",
+    "bookmark_type",
+    "captured_at",
+    "duration_ms",
+    "content_type",
+    "payload_sha256",
+    "expected_bytes"
+  ],
+  "title": "BookmarkEventContractV1",
+  "type": "object"
+}

@@ -1,0 +1,63 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: chronis
+      POSTGRES_USER: chronis
+      POSTGRES_PASSWORD: chronis_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init-db.sql:/docker-entrypoint-initdb.d/01-init-app-role.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chronis -d chronis"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    build: .
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://chronis:chronis_dev@db:5432/chronis
+      MIGRATION_DATABASE_URL: postgresql+psycopg://chronis:chronis_dev@db:5432/chronis
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://chronis_app:chronis_app_dev@db:5432/chronis
+      MIGRATION_DATABASE_URL: postgresql+psycopg://chronis:chronis_dev@db:5432/chronis
+      JWT_SECRET: dev-only-change-me-chronis-jwt-secret-key-32bytes-min
+      STORAGE_BACKEND: local
+      LOCAL_STORAGE_DIR: /app/data/storage
+    ports:
+      - "8000:8000"
+    volumes:
+      - blobdata:/app/data/storage
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  minio:
+    image: minio/minio:latest
+    profiles: ["s3"]
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+
+volumes:
+  pgdata:
+  blobdata:
+  miniodata:
